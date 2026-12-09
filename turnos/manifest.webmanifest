@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Turnos · Pulso Gym",
+  "short_name": "Turnos",
+  "description": "Turnos de Pulso Gym: quién viene cada día",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
