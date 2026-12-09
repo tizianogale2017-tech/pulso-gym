@@ -10,13 +10,20 @@
 <title>Turnos · Pulso Gym</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icono-192.png">
-<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-apple-180.png">
 <style>
   html, body { margin: 0; height: 100%; background: #fff; }
   iframe { border: 0; width: 100%; height: 100%; display: block; }
   #aviso { font: 17px/1.5 system-ui, sans-serif; color: #111; max-width: 420px; margin: 0 auto; padding: 48px 24px; text-align: center; }
   #aviso img { width: 96px; height: 96px; }
   @media (prefers-color-scheme: dark) { html, body { background: #050505; } #aviso { color: #f2f2f2; } }
+  #cartelAvisos { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 10; font: 17px/1.45 system-ui, sans-serif; }
+  #cartelAvisos .caja { background: #fff; color: #111; width: 100%; max-width: 460px; border-radius: 20px 20px 0 0; padding: 22px 22px calc(22px + env(safe-area-inset-bottom)); text-align: center; }
+  #cartelAvisos img { width: 64px; height: 64px; border-radius: 14px; }
+  #cartelAvisos button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 12px; border: 0; font: inherit; font-weight: 700; }
+  #cartelAvisos .si { background: #148a3e; color: #fff; }
+  #cartelAvisos .no { background: #eee; color: #111; }
+  @media (prefers-color-scheme: dark) { #cartelAvisos .caja { background: #161616; color: #f2f2f2; } #cartelAvisos .no { background: #2a2a2a; color: #f2f2f2; } }
 </style>
 </head>
 <body>
@@ -49,6 +56,90 @@
     f.allow = 'clipboard-write';
     f.title = 'Turnos · Pulso Gym';
     document.body.appendChild(f);
+
+    // Avisos al celular. La app (adentro del marco) pide activarlos; esta página se los pide al teléfono y le deja al
+    // service worker, en su caché, con qué clave buscar los avisos nuevos en la app. Solo atiende mensajes que vienen
+    // de adentro de este marco (la app de Google): ninguna otra página puede pedirle nada.
+    var CACHE_AV = 'avisos-turnos', CONF_AV = new URL('avisos-conf', location.href).href;
+    var deLaApp = function (w) {
+      for (var i = 0; w && i < 6; i++) { if (w === f.contentWindow) return true; if (w === w.parent) return false; w = w.parent; }
+      return false;
+    };
+    var soporta = function () { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; };
+    var registro = function () {
+      return Promise.race([navigator.serviceWorker.ready, new Promise(function (_, no) { setTimeout(function () { no(new Error('sin_sw')); }, 8000); })]);
+    };
+    var aBytes = function (b) {
+      b = String(b || '').replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+      var s = atob(b), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a;
+    };
+    var igual = function (a, b) {
+      if (!a || !b) return false; a = new Uint8Array(a); if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true;
+    };
+    var conf = function (cambios) {
+      return caches.open(CACHE_AV).then(function (c) {
+        if (cambios === null) return c.delete(CONF_AV);
+        return c.match(CONF_AV).then(function (r) { return r ? r.json() : {}; }).then(function (v) {
+          for (var k in cambios) v[k] = cambios[k];
+          return c.put(CONF_AV, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } }));
+        });
+      });
+    };
+    var estado = function () {
+      if (!soporta()) return Promise.resolve({ tipo: 'avisos-estado', soporta: false, motivo: ios && !navigator.standalone ? 'ios_instalar' : 'sin_soporte' });
+      return registro().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+        return { tipo: 'avisos-estado', soporta: true, permiso: Notification.permission, endpoint: sub ? sub.endpoint : '' };
+      }).catch(function () { return { tipo: 'avisos-estado', soporta: false, motivo: 'sin_soporte' }; });
+    };
+    // El permiso se pide con un toque en esta página (en iPhone, y en algunos Android, no alcanza el toque de adentro).
+    var cartel = function (si, no) {
+      var v = document.getElementById('cartelAvisos'); if (v) v.remove();
+      var c = document.createElement('div');
+      c.id = 'cartelAvisos';
+      c.innerHTML = '<div class="caja" role="dialog" aria-modal="true" aria-label="Avisos"><img src="icono-192.png" alt="">' +
+        '<p><b>¿Recibir los avisos de Turnos en este celular?</b></p><p>Después el celular te pregunta: tocá <b>Permitir</b>.</p>' +
+        '<button class="si" type="button">Activar avisos</button><button class="no" type="button">Ahora no</button></div>';
+      document.body.appendChild(c);
+      c.querySelector('.si').onclick = function () { c.remove(); si(); };
+      c.querySelector('.no').onclick = function () { c.remove(); no(); };
+    };
+    var activar = function (clave) {
+      var k = aBytes(clave);
+      if (k.length !== 65) return Promise.reject(new Error('Clave de avisos inválida'));
+      return registro().then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (sub) {
+          if (sub && Notification.permission === 'granted' && igual(sub.options && sub.options.applicationServerKey, k)) return sub;
+          return (sub ? sub.unsubscribe().catch(function () { }) : Promise.resolve()).then(function () {
+            return new Promise(function (res, rej) {
+              var pedir = function () {
+                reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k }).then(res, function (e) {
+                  rej(new Error(Notification.permission === 'denied' ? 'bloqueado' : 'No se pudieron activar: ' + (e && e.message || e)));
+                });
+              };
+              if (Notification.permission === 'granted') pedir(); else cartel(pedir, function () { rej(new Error('cancelado')); });
+            });
+          });
+        });
+      }).then(function (sub) { return sub.endpoint; });
+    };
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin) || !deLaApp(ev.source) || !d || typeof d !== 'object') return;
+      var responder = function (m) { try { ev.source.postMessage(m, ev.origin); } catch (e) { } };
+      var mal = function (e) { responder({ tipo: 'avisos-error', motivo: String(e && e.message || e) }); };
+      if (d.tipo === 'avisos-hola') estado().then(responder);
+      else if (d.tipo === 'avisos-activar') activar(d.clave).then(function (e) { responder({ tipo: 'avisos-listo', endpoint: e }); }, mal);
+      else if (d.tipo === 'avisos-clave') {
+        if (!/^[0-9a-f]{64}$/.test(String(d.clave || ''))) return mal('Clave inválida');
+        conf({ app: id, clave: d.clave, visto: Number(d.visto) || 0 }).then(function () { responder({ tipo: 'avisos-guardado' }); }, function () { mal('No pude guardar la clave en el celular.'); });
+      } else if (d.tipo === 'avisos-quitar') {
+        registro().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+          var e = sub ? sub.endpoint : '';
+          return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return conf(null); }).then(function () { return e; });
+        }).then(function (e) { responder({ tipo: 'avisos-quitado', endpoint: e }); }, function () { responder({ tipo: 'avisos-quitado', endpoint: '' }); });
+      }
+    });
   })();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
