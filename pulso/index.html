@@ -24,6 +24,16 @@
   #cartelAvisos .si { background: #148a3e; color: #fff; }
   #cartelAvisos .no { background: #eee; color: #111; }
   @media (prefers-color-scheme: dark) { #cartelAvisos .caja { background: #161616; color: #f2f2f2; } #cartelAvisos .no { background: #2a2a2a; color: #f2f2f2; } }
+  #cartelInstalar { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; z-index: 10; font: 17px/1.45 system-ui, sans-serif; }
+  #cartelInstalar .caja { background: #fff; color: #111; width: 100%; max-width: 460px; border-radius: 20px 20px 0 0; padding: 22px 22px calc(22px + env(safe-area-inset-bottom)); text-align: center; }
+  #cartelInstalar img { width: 64px; height: 64px; border-radius: 14px; }
+  #cartelInstalar ol { text-align: left; padding-left: 22px; margin: 8px 0; }
+  #cartelInstalar li { margin: 6px 0; }
+  #cartelInstalar svg { width: 20px; height: 20px; vertical-align: -4px; }
+  #cartelInstalar button { display: block; width: 100%; margin-top: 10px; padding: 14px; border-radius: 12px; border: 0; font: inherit; font-weight: 700; }
+  #cartelInstalar .si { background: #148a3e; color: #fff; }
+  #cartelInstalar .no { background: #eee; color: #111; }
+  @media (prefers-color-scheme: dark) { #cartelInstalar .caja { background: #161616; color: #f2f2f2; } #cartelInstalar .no { background: #2a2a2a; color: #f2f2f2; } }
 </style>
 </head>
 <body>
@@ -123,6 +133,42 @@
         });
       }).then(function (sub) { return sub.endpoint; });
     };
+
+    // Instalar la app en el celular, para abrirla desde el ícono sin buscar el link. En Android el navegador lo ofrece
+    // (beforeinstallprompt) y esta página muestra su propio cartel; en iPhone se explica cómo agregarla a inicio. Se
+    // ofrece sola como mucho cada 3 días; la app también la puede pedir con un botón (mensaje inst-pedir).
+    var K_NO = 'pulso_inst_no', diferido = null, appInst = null;
+    var instalada = function () { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; };
+    var estadoInst = function () { return { tipo: 'inst-estado', instalada: instalada(), android: !!diferido, ios: ios }; };
+    var avisarInst = function () { if (appInst) try { appInst.w.postMessage(estadoInst(), appInst.o); } catch (e) { } };
+    var ICONO_COMPARTIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Compartir"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+    var ofrecer = function (pedido) {
+      if (instalada() || document.getElementById('cartelInstalar') || document.getElementById('cartelAvisos')) return;
+      if (!pedido && Date.now() - Number(localStorage.getItem(K_NO) || 0) < 3 * 864e5) return;
+      if (!pedido && !diferido && !ios) return;
+      var c = document.createElement('div'), t;
+      c.id = 'cartelInstalar';
+      if (diferido) t = '<p><b>Instalá Pulso App en tu celular</b></p><p>Queda como una app más: la abrís desde el ícono, sin buscar el link de WhatsApp.</p>' +
+        '<button class="si" type="button">Instalar</button><button class="no" type="button">Ahora no</button>';
+      else if (ios) t = '<p><b>Agregá Pulso App a tu iPhone</b></p><ol><li>Tocá el botón Compartir ' + ICONO_COMPARTIR + ' (abajo o arriba de la pantalla).</li>' +
+        '<li>Elegí <b>Agregar a inicio</b> y después <b>Agregar</b>.</li><li>Abrila siempre desde el ícono nuevo.</li></ol><p style="font-size:15px">Si no te aparece, abrí este link en Safari.</p>' +
+        '<button class="no" type="button">Entendido</button>';
+      else t = '<p><b>Instalá Pulso App en tu celular</b></p><ol><li>Tocá el menú del navegador (los tres puntitos).</li><li>Elegí <b>Instalar app</b> o <b>Agregar a la pantalla de inicio</b>.</li></ol>' +
+        '<p style="font-size:15px">Si lo abriste desde WhatsApp, primero elegí «Abrir en Chrome».</p><button class="no" type="button">Entendido</button>';
+      c.innerHTML = '<div class="caja" role="dialog" aria-modal="true" aria-label="Instalar"><img src="icono-192.png" alt="">' + t + '</div>';
+      document.body.appendChild(c);
+      var si = c.querySelector('.si'), no = c.querySelector('.no');
+      no.onclick = function () { localStorage.setItem(K_NO, String(Date.now())); c.remove(); };
+      if (si) si.onclick = function () {
+        var e = diferido; c.remove();
+        if (!e) return;
+        e.prompt();
+        e.userChoice.then(function (r) { if (r && r.outcome === 'accepted') diferido = null; else localStorage.setItem(K_NO, String(Date.now())); avisarInst(); }, function () { });
+      };
+    };
+    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); diferido = e; avisarInst(); setTimeout(function () { ofrecer(false); }, 2500); });
+    window.addEventListener('appinstalled', function () { diferido = null; var c = document.getElementById('cartelInstalar'); if (c) c.remove(); avisarInst(); });
+    if (ios && !instalada() && s) setTimeout(function () { ofrecer(false); }, 4000);
     window.addEventListener('message', function (ev) {
       var d = ev.data;
       if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin) || !deLaApp(ev.source) || !d || typeof d !== 'object') return;
@@ -138,7 +184,8 @@
           var e = sub ? sub.endpoint : '';
           return (sub ? sub.unsubscribe() : Promise.resolve()).then(function () { return conf(null); }).then(function () { return e; });
         }).then(function (e) { responder({ tipo: 'avisos-quitado', endpoint: e }); }, function () { responder({ tipo: 'avisos-quitado', endpoint: '' }); });
-      }
+      } else if (d.tipo === 'inst-hola') { appInst = { w: ev.source, o: ev.origin }; responder(estadoInst()); }
+      else if (d.tipo === 'inst-pedir') ofrecer(true);
     });
   })();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
