@@ -168,7 +168,7 @@
     };
     window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); diferido = e; avisarInst(); setTimeout(function () { ofrecer(false); }, 2500); });
     window.addEventListener('appinstalled', function () { diferido = null; var c = document.getElementById('cartelInstalar'); if (c) c.remove(); avisarInst(); });
-    if (ios && !instalada() && s) setTimeout(function () { ofrecer(false); }, 4000);
+    if (ios && !instalada()) setTimeout(function () { ofrecer(false); }, 4000);
     window.addEventListener('message', function (ev) {
       var d = ev.data;
       if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin) || !deLaApp(ev.source) || !d || typeof d !== 'object') return;
