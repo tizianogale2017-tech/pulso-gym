@@ -52,7 +52,7 @@
     var id = q.get('app'), s = q.get('s');
     if (id && /^AKfy[\w-]{20,}$/.test(id)) {
       localStorage.setItem(K_APP, id);
-      if (s && /^[a-z0-9]{6,40}$/.test(s)) localStorage.setItem(K_S, s); else localStorage.removeItem(K_S);
+      if (s && /^[a-z0-9]{6,40}$/.test(s)) localStorage.setItem(K_S, s); // si el link no trae clave, conservar la que había
       // En iPhone la app de la pantalla de inicio no comparte lo guardado con Safari: ahí el link se queda
       // con sus datos para que "Agregar a inicio" los guarde.
       if (ios) { var m = document.querySelector('link[rel="manifest"]'); if (m) m.remove(); }
