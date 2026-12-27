@@ -46,7 +46,7 @@
   // Esta página no tiene datos: solo muestra la app. El link de la app (?app=) y, si es un socio, su
   // clave personal (&s=) llegan una vez con el link de WhatsApp y quedan guardados en este teléfono.
   (function () {
-    var K_APP = 'pulso_app_id', K_S = 'pulso_app_s';
+    var K_APP = 'pulso_app_id', K_S = 'pulso_app_s', APP_DEF = 'AKfycbw2jYWMReX7zjBVDF1EHsMIMQkdUdvzH-soQ_rKOr9Svpej5FCg6hXHH59Qt9vWbsC9';
     var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var q = new URLSearchParams(location.search);
     var id = q.get('app'), s = q.get('s');
@@ -59,6 +59,7 @@
       else history.replaceState(null, '', location.pathname);
     }
     id = localStorage.getItem(K_APP);
+    if (!id || !/^AKfy[\w-]{20,}$/.test(id)) { id = APP_DEF; try { localStorage.setItem(K_APP, id); } catch (e) { } }
     s = localStorage.getItem(K_S);
     if (!id) { document.getElementById('aviso').hidden = false; return; }
     var f = document.createElement('iframe');
