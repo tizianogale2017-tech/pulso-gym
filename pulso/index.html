@@ -175,6 +175,14 @@
       if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin) || !deLaApp(ev.source) || !d || typeof d !== 'object') return;
       var responder = function (m) { try { ev.source.postMessage(m, ev.origin); } catch (e) { } };
       var mal = function (e) { responder({ tipo: 'avisos-error', motivo: String(e && e.message || e) }); };
+      if (d.tipo === 'sesion-clave') {
+        var c = String(d.clave || '');
+        try {
+          if (/^[a-z0-9]{6,40}$/.test(c)) { localStorage.setItem(K_S, c); s = c; }
+          else { localStorage.removeItem(K_S); s = ''; if (f) f.src = 'https://script.google.com/macros/s/' + id + '/exec'; }
+        } catch (e) { }
+        return;
+      }
       if (d.tipo === 'avisos-hola') estado().then(responder);
       else if (d.tipo === 'avisos-activar') activar(d.clave).then(function (e) { responder({ tipo: 'avisos-listo', endpoint: e }); }, mal);
       else if (d.tipo === 'avisos-clave') {
