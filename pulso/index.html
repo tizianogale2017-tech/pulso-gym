@@ -217,7 +217,7 @@
       else if (d.tipo === 'inst-pedir') ofrecer(true);
     });
   })();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(function (r) { try { r.update(); } catch (e) { } });
 </script>
 </body>
 </html>
