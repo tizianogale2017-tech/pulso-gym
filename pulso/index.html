@@ -172,9 +172,9 @@
     if (ios && !instalada()) setTimeout(function () { ofrecer(false); }, 4000);
     window.addEventListener('message', function (ev) {
       var d = ev.data;
-      if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin) || !deLaApp(ev.source) || !d || typeof d !== 'object') return;
+      if (!d || typeof d !== 'object' || !deLaApp(ev.source)) return;
       var responder = function (m) { try { ev.source.postMessage(m, ev.origin); } catch (e) { } };
-      var mal = function (e) { responder({ tipo: 'avisos-error', motivo: String(e && e.message || e) }); };
+      // La sesión se guarda aunque el origen del iframe cambie entre versiones de iOS.
       if (d.tipo === 'sesion-clave') {
         var c = String(d.clave || '');
         try {
@@ -183,6 +183,8 @@
         } catch (e) { }
         return;
       }
+      if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(ev.origin)) return;
+      var mal = function (e) { responder({ tipo: 'avisos-error', motivo: String(e && e.message || e) }); };
       if (d.tipo === 'avisos-hola') estado().then(responder);
       else if (d.tipo === 'avisos-activar') activar(d.clave).then(function (e) { responder({ tipo: 'avisos-listo', endpoint: e }); }, mal);
       else if (d.tipo === 'avisos-clave') {
